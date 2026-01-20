@@ -215,6 +215,19 @@ export interface FMDeveloperToolConfig {
    * @default false
    */
   quiet?: boolean;
+
+  /**
+   * Specify CLI version manually (format: "major.minor.update.build")
+   * If not provided, version will be auto-detected on first use
+   */
+  version?: string;
+
+  /**
+   * Skip version checking for commands
+   * Use with caution - may cause errors if command is not available
+   * @default false
+   */
+  skipVersionCheck?: boolean;
 }
 
 /**

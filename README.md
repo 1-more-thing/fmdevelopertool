@@ -79,8 +79,93 @@ interface FMDeveloperToolConfig {
 
   // Enable quiet mode by default (default: false)
   quiet?: boolean;
+
+  // Specify CLI version manually (format: "major.minor.update.build")
+  // If not provided, version will be auto-detected on first use
+  version?: string;
+
+  // Skip version checking for commands (default: false)
+  // Use with caution - may cause errors if command is not available
+  skipVersionCheck?: boolean;
 }
 ```
+
+## Version Management
+
+The library automatically handles version-specific features of the FileMaker Developer Tool. It detects the CLI version and validates command availability before execution.
+
+### Automatic Version Detection
+
+```typescript
+const devtool = new FMDeveloperTool();
+
+// Version is automatically detected on first command
+const version = await devtool.getVersion();
+console.log(`CLI Version: ${version.raw}`); // e.g., "22.0.4.427"
+```
+
+### Manual Version Specification
+
+```typescript
+const devtool = new FMDeveloperTool({
+  version: '22.0.4.427'
+});
+```
+
+### Handling Version-Specific Features
+
+The library will throw a `CommandNotAvailableError` if you try to use a command that's not available in your CLI version:
+
+```typescript
+import { FMDeveloperTool, CommandNotAvailableError } from 'fmdevelopertool';
+
+const devtool = new FMDeveloperTool();
+
+try {
+  await devtool.someCommand(params);
+} catch (error) {
+  if (error instanceof CommandNotAvailableError) {
+    console.error('This command is not available in your CLI version');
+    console.error(error.message);
+    // Handle gracefully
+  }
+}
+```
+
+### Feature Detection Pattern
+
+```typescript
+import { getAvailableCommands } from 'fmdevelopertool';
+
+const devtool = new FMDeveloperTool();
+const version = await devtool.getVersion();
+const commands = getAvailableCommands(version);
+
+if (commands.includes('uploadDatabases')) {
+  // Use upload feature
+  await devtool.uploadDatabases(params);
+} else {
+  // Use alternative approach
+  console.log('Upload not available, using manual transfer');
+}
+```
+
+### Skip Version Checking (Advanced)
+
+For performance-critical applications where you're certain about command availability:
+
+```typescript
+const devtool = new FMDeveloperTool({
+  skipVersionCheck: true  // Commands execute without version validation
+});
+```
+
+### Supported Versions
+
+Currently supported FileMaker Developer Tool versions:
+- **22.0.4.427** - Full feature set
+
+When new versions are released, update the library by adding new documentation to `documentation/FMDeveloperTool/` and the library will be updated accordingly.
 
 ## Available Methods
 
@@ -385,6 +470,92 @@ processDatabase();
 ## TypeScript Support
 
 The library is written in TypeScript and includes comprehensive type definitions. All parameters and return types are fully typed for the best development experience.
+
+## Version Management
+
+### Current Supported Versions
+
+- **22.0.4.427** - Current stable version with full feature set
+
+### Adding New Versions
+
+When new versions of the FileMaker Developer Tool are released, the library can be easily updated:
+
+1. Add the new version documentation to `documentation/FMDeveloperTool/[version].md`
+2. Update the version registry in `src/version.ts`
+3. Add any new command type definitions if needed
+4. Rebuild the library
+
+See [documentation/FMDeveloperTool/README.md](documentation/FMDeveloperTool/README.md) for detailed instructions.
+
+### API for Version Management
+
+```typescript
+import {
+  FMDeveloperTool,
+  getAvailableCommands,
+  isCommandAvailable,
+  parseVersion,
+  CommandNotAvailableError
+} from 'fmdevelopertool';
+
+// Auto-detect version
+const devtool = new FMDeveloperTool();
+const version = await devtool.getVersion();
+
+// Check available commands
+const commands = getAvailableCommands(version);
+
+// Check specific command
+if (isCommandAvailable(version, 'uploadDatabases')) {
+  // Command is available
+}
+
+// Handle version errors
+try {
+  await devtool.someCommand(params);
+} catch (error) {
+  if (error instanceof CommandNotAvailableError) {
+    // Handle gracefully
+  }
+}
+```
+## Test localy in another project
+To test the `fmdevelopertool` library locally in another project, you can follow these steps:
+1. **Build the Library**
+   
+   First, ensure that the `fmdevelopertool` library is built. Navigate to the `fmdevelopertool` project directory and run:
+
+   ```bash
+   npm run build
+   ```
+
+   This will compile the TypeScript code into JavaScript and place it in the `dist` folder.
+2. **Link the Library Locally**
+   
+   In the `fmdevelopertool` project directory, run:
+
+   ```bash
+   npm link
+   ```
+
+   Then, in your other project where you want to test the library, run:
+
+   ```bash
+   npm link fmdevelopertool
+   ```
+
+   This will create a symbolic link to the local version of `fmdevelopertool`.
+3. **Use the Library in Your Project**
+    
+    Now, you can import and use the `fmdevelopertool` library in your project as you would with any other npm package:
+    
+    ```typescript
+    import { FMDeveloperTool } from 'fmdevelopertool';
+    
+    const devtool = new FMDeveloperTool();
+    // Use the devtool instance as needed
+    ```
 
 ## License
 

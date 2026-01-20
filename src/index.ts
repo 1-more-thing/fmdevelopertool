@@ -21,6 +21,14 @@ import {
   CommandResult,
 } from './types';
 import { getDefaultCliPath, buildCommandArgs } from './utils';
+import {
+  VersionInfo,
+  CommandName,
+  parseVersion,
+  isCommandAvailable,
+  getMinimumVersionForCommand,
+  CommandNotAvailableError,
+} from './version';
 
 /**
  * Main class for interacting with FileMaker Developer Tool
@@ -31,6 +39,8 @@ export class FMDeveloperTool {
   private defaultPassword: string;
   private verbose: boolean;
   private quiet: boolean;
+  private versionInfo: VersionInfo | null = null;
+  private skipVersionCheck: boolean;
 
   /**
    * Create a new instance of FMDeveloperTool
@@ -42,6 +52,51 @@ export class FMDeveloperTool {
     this.defaultPassword = config.defaultPassword || '';
     this.verbose = config.verbose || false;
     this.quiet = config.quiet || false;
+    this.skipVersionCheck = config.skipVersionCheck || false;
+
+    // Parse version if provided
+    if (config.version) {
+      try {
+        this.versionInfo = parseVersion(config.version);
+      } catch (error) {
+        throw new Error(`Invalid version format: ${config.version}. Expected format: "major.minor.update.build"`);
+      }
+    }
+  }
+
+  /**
+   * Get the version information of the CLI tool
+   * Automatically detects version on first call if not provided in config
+   */
+  async getVersion(): Promise<VersionInfo> {
+    if (this.versionInfo) {
+      return this.versionInfo;
+    }
+
+    const result = await this.executeCommand(['--version']);
+    if (!result.success) {
+      throw new Error(`Failed to get CLI version: ${result.stderr}`);
+    }
+
+    this.versionInfo = parseVersion(result.stdout.trim());
+    return this.versionInfo;
+  }
+
+  /**
+   * Check if a command is available in the current version
+   * @private
+   */
+  private async checkCommandAvailability(command: CommandName): Promise<void> {
+    if (this.skipVersionCheck) {
+      return;
+    }
+
+    const version = await this.getVersion();
+    
+    if (!isCommandAvailable(version, command)) {
+      const minVersion = getMinimumVersionForCommand(command);
+      throw new CommandNotAvailableError(command, version.raw, minVersion || undefined);
+    }
   }
 
   /**
@@ -109,6 +164,8 @@ export class FMDeveloperTool {
    * Creates a copy of an FMP12 file with all data
    */
   async copy(params: CopyParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('copy');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -124,6 +181,8 @@ export class FMDeveloperTool {
    * Creates a clone of an FMP12 file without data
    */
   async clone(params: CloneParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('clone');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -139,6 +198,8 @@ export class FMDeveloperTool {
    * Creates a compressed copy of an FMP12 file
    */
   async copyCompress(params: CopyCompressParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('copyCompress');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -154,6 +215,8 @@ export class FMDeveloperTool {
    * Creates a self-contained copy of an FMP12 file
    */
   async copySelfContained(params: CopySelfContainedParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('copySelfContained');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -169,6 +232,8 @@ export class FMDeveloperTool {
    * Creates an XML representation of the schema, layouts, and scripts
    */
   async saveAsXML(params: SaveAsXMLParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('saveAsXML');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -184,6 +249,8 @@ export class FMDeveloperTool {
    * Encrypts an FMP12 file
    */
   async enableEncryption(params: EnableEncryptionParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('enableEncryption');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -199,6 +266,8 @@ export class FMDeveloperTool {
    * Decrypts an FMP12 file
    */
   async removeEncryption(params: RemoveEncryptionParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('removeEncryption');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -214,6 +283,8 @@ export class FMDeveloperTool {
    * Removes Full Access privileges from an FMP12 file
    */
   async removeAdminAccess(params: RemoveAdminAccessParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('removeAdminAccess');
+    
     const positionalArgs = [params.sourceFilename];
     const args = buildCommandArgs('--removeAdminAccess', params, positionalArgs);
     return this.executeCommand(args);
@@ -223,6 +294,8 @@ export class FMDeveloperTool {
    * Enables Kiosk mode in an FMP12 file
    */
   async enableKiosk(params: EnableKioskParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('enableKiosk');
+    
     const positionalArgs = [params.sourceFilename];
     const args = buildCommandArgs('--enableKiosk', params, positionalArgs);
     return this.executeCommand(args);
@@ -232,6 +305,8 @@ export class FMDeveloperTool {
    * Recovers an FMP12 file
    */
   async recover(params: RecoverParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('recover');
+    
     const positionalArgs = [params.sourceFilename];
     const args = buildCommandArgs('--recover', params, positionalArgs);
     return this.executeCommand(args);
@@ -241,6 +316,8 @@ export class FMDeveloperTool {
    * Performs consistency check on an FMP12 file
    */
   async checkConsistency(params: CheckConsistencyParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('checkConsistency');
+    
     const positionalArgs = [params.sourceFilename];
     const args = buildCommandArgs('--checkConsistency', params, positionalArgs);
     return this.executeCommand(args);
@@ -250,6 +327,8 @@ export class FMDeveloperTool {
    * Renames multiple FMP12 files
    */
   async renameFiles(params: RenameFilesParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('renameFiles');
+    
     const prepared = {
       ...params,
       username: params.username || this.defaultUsername,
@@ -264,6 +343,8 @@ export class FMDeveloperTool {
    * Queries an FMP12 file for size information
    */
   async querySize(params: QuerySizeParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('querySize');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -279,6 +360,8 @@ export class FMDeveloperTool {
    * Returns a list of sizes sorted largest to smallest
    */
   async sortBySize(params: SortBySizeParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('sortBySize');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -294,6 +377,8 @@ export class FMDeveloperTool {
    * Regenerates the unique ID of an FMP12 file
    */
   async resetFileUUID(params: ResetFileUUIDParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('resetFileUUID');
+    
     const prepared = this.prepareBaseParams(params);
     const positionalArgs = [
       prepared.sourceFilename,
@@ -309,6 +394,8 @@ export class FMDeveloperTool {
    * Uploads one or more FMP12 files to a FileMaker Server host
    */
   async uploadDatabases(params: UploadDatabasesParams): Promise<CommandResult> {
+    await this.checkCommandAvailability('uploadDatabases');
+    
     const positionalArgs = [
       params.hostName,
       params.hostUsername,
@@ -319,3 +406,20 @@ export class FMDeveloperTool {
     return this.executeCommand(args);
   }
 }
+
+// Export version-related utilities
+export {
+  VersionInfo,
+  CommandName,
+  VersionFeatures,
+  VERSION_REGISTRY,
+  parseVersion,
+  compareVersions,
+  getAvailableCommands,
+  isCommandAvailable,
+  getMinimumVersionForCommand,
+  CommandNotAvailableError,
+} from './version';
+
+// Export types
+export * from './types';
