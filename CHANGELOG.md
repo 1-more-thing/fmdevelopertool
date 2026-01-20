@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `onSpawn` callback in configuration - called immediately when a process is spawned, receives PID and command name
+- Real-time process tracking capability via `onSpawn` callback
+- Process ID (PID) exposure in `CommandResult` - available after command completes
+- Process monitoring examples in `examples/usage.ts`:
+  - `processMonitoringExample()` - Track PIDs in real-time
+  - `realTimeProcessTracking()` - Complete process lifecycle tracking
+
+### Changed
+- `CommandResult` interface now includes optional `pid?: number` property
+- `FMDeveloperToolConfig` now supports `onSpawn?: OnSpawnCallback` for immediate PID access
+- Command execution now calls `onSpawn` callback immediately after spawning process
+
 ## [1.0.0] - 2026-01-20
 
 ### Added

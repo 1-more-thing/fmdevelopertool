@@ -87,6 +87,10 @@ interface FMDeveloperToolConfig {
   // Skip version checking for commands (default: false)
   // Use with caution - may cause errors if command is not available
   skipVersionCheck?: boolean;
+
+  // Callback function called immediately when a process is spawned
+  // Receives the PID and command name - useful for tracking processes while running
+  onSpawn?: (pid: number, command: string) => void;
 }
 ```
 
@@ -397,8 +401,57 @@ interface CommandResult {
   stdout: string;      // Standard output from the command
   stderr: string;      // Standard error from the command
   exitCode: number;    // Exit code from the process
+  pid?: number;        // Process ID of the spawned command
 }
 ```
+
+### Accessing Process Information
+
+You can access the Process ID (PID) in two ways:
+
+#### 1. In the Result (after completion)
+
+```typescript
+const result = await devtool.clone({
+  sourceFilename: 'source.fmp12',
+  targetFilename: 'clone.fmp12'
+});
+
+console.log(`Command executed with PID: ${result.pid}`);
+console.log(`Exit code: ${result.exitCode}`);
+console.log(`Success: ${result.success}`);
+```
+
+#### 2. Immediately on Spawn (while running)
+
+Use the `onSpawn` callback to access the PID immediately when the process starts:
+
+```typescript
+const activePIDs = new Map<number, string>();
+
+const devtool = new FMDeveloperTool({
+  onSpawn: (pid, command) => {
+    console.log(`Process spawned - PID: ${pid}, Command: ${command}`);
+    activePIDs.set(pid, command);
+    
+    // You can now track, monitor, or manage the process while it's running
+    // For example: send signals, log to a database, update a UI, etc.
+  }
+});
+
+// The callback fires immediately when the command starts
+await devtool.clone({
+  sourceFilename: 'large_database.fmp12',
+  targetFilename: 'clone.fmp12'
+});
+```
+
+This is useful for:
+- Real-time process monitoring and tracking
+- Logging PIDs to a database or file while commands execute
+- Updating UI with active operations
+- Managing long-running processes (e.g., sending signals if needed)
+- Integration with process management tools
 
 ## Complete Example
 
@@ -520,6 +573,25 @@ try {
   }
 }
 ```
+
+## Examples
+
+The library includes comprehensive examples demonstrating various usage patterns:
+
+- **[examples/usage.ts](examples/usage.ts)** - Basic operations and workflows
+  - Basic usage patterns
+  - Database recovery workflow
+  - Size analysis
+  - Upload to server
+  - Complete workflows
+  - Real-time process monitoring
+  
+- **[examples/version-handling.ts](examples/version-handling.ts)** - Version management
+  - Version detection
+  - Command availability checking
+  - Error handling
+  - Feature detection patterns
+
 ## Test localy in another project
 To test the `fmdevelopertool` library locally in another project, you can follow these steps:
 1. **Build the Library**

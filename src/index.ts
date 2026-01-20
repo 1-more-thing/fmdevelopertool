@@ -41,6 +41,7 @@ export class FMDeveloperTool {
   private quiet: boolean;
   private versionInfo: VersionInfo | null = null;
   private skipVersionCheck: boolean;
+  private onSpawnCallback?: (pid: number, command: string) => void;
 
   /**
    * Create a new instance of FMDeveloperTool
@@ -53,6 +54,7 @@ export class FMDeveloperTool {
     this.verbose = config.verbose || false;
     this.quiet = config.quiet || false;
     this.skipVersionCheck = config.skipVersionCheck || false;
+    this.onSpawnCallback = config.onSpawn;
 
     // Parse version if provided
     if (config.version) {
@@ -106,8 +108,15 @@ export class FMDeveloperTool {
   private async executeCommand(args: string[]): Promise<CommandResult> {
     return new Promise((resolve, reject) => {
       const child = spawn(this.cliPath, args);
+      const pid = child.pid;
       let stdout = '';
       let stderr = '';
+
+      // Call onSpawn callback immediately after process is spawned
+      if (this.onSpawnCallback && pid !== undefined) {
+        const commandName = args[0] || 'unknown';
+        this.onSpawnCallback(pid, commandName);
+      }
 
       child.stdout.on('data', (data) => {
         stdout += data.toString();
@@ -127,6 +136,7 @@ export class FMDeveloperTool {
           stdout,
           stderr,
           exitCode: exitCode || 0,
+          pid,
         });
       });
     });

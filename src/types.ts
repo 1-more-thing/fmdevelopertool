@@ -183,6 +183,13 @@ export interface UploadDatabasesParams {
 }
 
 /**
+ * Callback function called when a process is spawned
+ * @param pid - Process ID of the spawned process
+ * @param command - The command being executed
+ */
+export type OnSpawnCallback = (pid: number, command: string) => void;
+
+/**
  * Configuration for FMDeveloperTool
  */
 export interface FMDeveloperToolConfig {
@@ -228,6 +235,13 @@ export interface FMDeveloperToolConfig {
    * @default false
    */
   skipVersionCheck?: boolean;
+
+  /**
+   * Callback function called immediately when a process is spawned
+   * Receives the PID and command name
+   * Useful for tracking processes while they are running
+   */
+  onSpawn?: OnSpawnCallback;
 }
 
 /**
@@ -238,4 +252,5 @@ export interface CommandResult {
   stdout: string;
   stderr: string;
   exitCode: number;
+  pid?: number;
 }

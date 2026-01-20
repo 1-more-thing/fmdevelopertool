@@ -240,6 +240,180 @@ async function exportSchemaExample() {
   }
 }
 
+/**
+ * Example: Monitoring process information immediately on spawn
+ */
+async function processMonitoringExample() {
+  const activePIDs = new Map<number, { command: string; startTime: Date }>();
+
+  const devtool = new FMDeveloperTool({
+    defaultUsername: 'Admin',
+    defaultPassword: 'admin',
+    onSpawn: (pid, command) => {
+      // This callback fires immediately when the process spawns
+      console.log(`[SPAWNED] PID: ${pid}, Command: ${command}`);
+      activePIDs.set(pid, { command, startTime: new Date() });
+      
+      // You can now track, log, or manage the process while it's running
+    },
+  });
+
+  try {
+    console.log('Starting clone operation...');
+    
+    const result = await devtool.clone({
+      sourceFilename: '/path/to/large_database.fmp12',
+      targetFilename: '/path/to/clone.fmp12',
+    });
+
+    // Process has completed
+    if (result.pid && activePIDs.has(result.pid)) {
+      const info = activePIDs.get(result.pid)!;
+      const duration = Date.now() - info.startTime.getTime();
+      console.log(`[COMPLETED] PID: ${result.pid}`);
+      console.log(`Duration: ${duration}ms`);
+      activePIDs.delete(result.pid);
+    }
+
+    console.log(`Exit code: ${result.exitCode}`);
+    console.log(`Success: ${result.success}`);
+    
+    if (result.success) {
+      console.log('Clone completed successfully');
+    } else {
+      console.error('Clone failed');
+      console.error(`Error: ${result.stderr}`);
+    }
+  } catch (error) {
+    console.error('Error during clone:', error);
+  }
+}
+
+/**
+ * Example: Real-time process tracking with onSpawn
+ */
+async function realTimeProcessTracking() {
+  const processLog: Array<{
+    pid: number;
+    command: string;
+    status: 'running' | 'completed' | 'failed';
+    startTime: Date;
+    endTime?: Date;
+  }> = [];
+
+  const devtool = new FMDeveloperTool({
+    onSpawn: (pid, command) => {
+      // Log immediately when process starts
+      console.log(`🚀 Process started: ${command} (PID: ${pid})`);
+      processLog.push({
+        pid,
+        command,
+        status: 'running',
+        startTime: new Date(),
+      });
+    },
+  });
+
+  try {
+    // Operation 1
+    console.log('\n--- Starting consistency check ---');
+    const check = await devtool.checkConsistency({
+      sourceFilename: '/path/to/database.fmp12',
+    });
+    updateProcessLog(processLog, check.pid, check.success);
+
+    // Operation 2
+    console.log('\n--- Starting clone ---');
+    const clone = await devtool.clone({
+      sourceFilename: '/path/to/database.fmp12',
+      targetFilename: '/path/to/clone.fmp12',
+    });
+    updateProcessLog(processLog, clone.pid, clone.success);
+
+    // Operation 3
+    console.log('\n--- Querying size ---');
+    const size = await devtool.querySize({
+      sourceFilename: '/path/to/database.fmp12',
+      targetTablename: 'Products',
+      sizeUnit: 'mb',
+    });
+    updateProcessLog(processLog, size.pid, size.success);
+
+    // Print final summary
+    console.log('\n=== Process Execution Summary ===');
+    processLog.forEach((log) => {
+      const duration = log.endTime
+        ? log.endTime.getTime() - log.startTime.getTime()
+        : 'N/A';
+      const statusIcon = log.status === 'completed' ? '✓' : log.status === 'failed' ? '✗' : '⏳';
+      console.log(`${statusIcon} ${log.command} (PID: ${log.pid})`);
+      console.log(`   Status: ${log.status}`);
+      console.log(`   Duration: ${duration}ms`);
+    });
+  } catch (error) {
+    console.error('Error:', error);
+  }
+}
+
+function updateProcessLog(
+  processLog: Array<{ pid: number; status: string; endTime?: Date }>,
+  pid: number | undefined,
+  success: boolean
+) {
+  if (!pid) return;
+  
+  const entry = processLog.find((p) => p.pid === pid);
+  if (entry) {
+    entry.status = success ? 'completed' : 'failed';
+    entry.endTime = new Date();
+    console.log(`✅ Process ${pid} ${entry.status}`);
+  }
+}
+
+/**
+ * Example: Logging PIDs for multiple operations
+ */
+async function multipleOperationsWithLogging() {
+  const devtool = new FMDeveloperTool();
+  const operations: Array<{ name: string; pid?: number; success: boolean }> = [];
+
+  try {
+    // Operation 1: Check consistency
+    console.log('Operation 1: Checking consistency...');
+    const check = await devtool.checkConsistency({
+      sourceFilename: '/path/to/database.fmp12',
+    });
+    operations.push({ name: 'checkConsistency', pid: check.pid, success: check.success });
+
+    // Operation 2: Clone
+    console.log('Operation 2: Cloning database...');
+    const clone = await devtool.clone({
+      sourceFilename: '/path/to/database.fmp12',
+      targetFilename: '/path/to/clone.fmp12',
+    });
+    operations.push({ name: 'clone', pid: clone.pid, success: clone.success });
+
+    // Operation 3: Query size
+    console.log('Operation 3: Querying size...');
+    const size = await devtool.querySize({
+      sourceFilename: '/path/to/database.fmp12',
+      targetTablename: 'Products',
+      sizeUnit: 'mb',
+    });
+    operations.push({ name: 'querySize', pid: size.pid, success: size.success });
+
+    // Log summary
+    console.log('\n=== Operations Summary ===');
+    operations.forEach((op, index) => {
+      console.log(`${index + 1}. ${op.name}`);
+      console.log(`   PID: ${op.pid || 'N/A'}`);
+      console.log(`   Success: ${op.success ? '✓' : '✗'}`);
+    });
+  } catch (error) {
+    console.error('Error:', error);
+  }
+}
+
 // Run examples
 if (require.main === module) {
   console.log('=== FileMaker Developer Tool Examples ===\n');
@@ -251,4 +425,7 @@ if (require.main === module) {
   // uploadExample();
   // completeWorkflow();
   // exportSchemaExample();
+  // processMonitoringExample();
+  // realTimeProcessTracking();
+  // multipleOperationsWithLogging();
 }
